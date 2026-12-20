@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhatsApp Auto-Sender · Full Stack</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  body {
+    background: linear-gradient(145deg, #0b2b1f 0%, #1a4a2e 100%);
+    min-height: 100vh; margin: 0;
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 16px;
+  }
+  .card {
+    background: rgba(255,255,255,0.95);
+    border-radius: 24px;
+    box-shadow: 0 20px 40px -12px rgba(0,0,0,0.6);
+    padding: 28px 24px;
+    max-width: 580px; width: 100%;
+    border: 1px solid rgba(37,211,102,0.3);
+  }
+  h2 {
+    display: flex; align-items: center; gap: 10px;
+    margin: 0 0 22px; font-weight: 700; color: #0b2b1f;
+    font-size: 1.6rem; border-bottom: 2px solid #25D366;
+    padding-bottom: 12px;
+  }
+  h2::before { content: "💬"; font-size: 1.8rem; }
+
+  .field { margin-bottom: 16px; }
+  label {
+    display: block; font-weight: 600; color: #1e3a2b;
+    margin-bottom: 6px; font-size: 0.9rem;
+  }
+  label i { font-weight: 400; color: #2a5c3e; font-style: normal; font-size: 0.82rem; }
+  input {
+    width: 100%; padding: 14px 16px;
+    border: 2px solid #cbd5d0; border-radius: 50px;
+    font-size: 16px; background: #f8fbf9; color: #0b2b1f;
+    outline: none; transition: 0.2s; font-weight: 500;
+  }
+  input:focus { border-color: #25D366; box-shadow: 0 0 0 3px rgba(37,211,102,0.2); background: #fff; }
+  input:disabled { background: #eef3f0; opacity: 0.7; }
+
+  .count-row { display: flex; align-items: center; gap: 10px; }
+  .count-row input { width: 100px; text-align: center; }
+  .counter-badge {
+    background: #e0f2e6; padding: 10px 18px; border-radius: 50px;
+    font-weight: 600; color: #0b2b1f; border: 1px solid #25D366;
+    font-size: 0.9rem;
+  }
+
+  .button-group { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 120px;
+    background: #25D366; border: none;
+    padding: 16px 18px; border-radius: 50px;
+    font-weight: 700; font-size: 1rem; color: white;
+    cursor: pointer; transition: 0.15s;
+    box-shadow: 0 6px 14px -4px rgba(37,211,102,0.5);
+  }
+  button:hover:not(:disabled) { background: #1da851; }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button.secondary {
+    background: #fff; color: #0b2b1f;
+    border: 2px solid #b3cfc0; box-shadow: none;
+  }
+  button.secondary:hover:not(:disabled) { background: #f0f7f3; border-color: #25D366; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+  .status {
+    background: #0b2b1f; color: #d4f0e0;
+    padding: 12px 16px; border-radius: 40px;
+    font-size: 0.9rem; margin-top: 18px;
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 500; border-left: 5px solid #25D366;
+  }
+  .status .emoji { font-size: 1.3rem; }
+
+  .progress-bar {
+    height: 6px; background: #cfe6db; border-radius: 12px;
+    margin-top: 12px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 0%; background: #25D366;
+    border-radius: 12px; transition: width 0.3s;
+  }
+
+  .logs {
+    background: #0d1f16; color: #8ee3b1;
+    border-radius: 14px; padding: 12px 14px;
+    margin-top: 14px; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.78rem; max-height: 180px; overflow-y: auto;
+    line-height: 1.5; display: none;
+  }
+  .logs.visible { display: block; }
+
+  .note {
+    font-size: 0.76rem; color: #2f5e44; margin-top: 14px;
+    background: #e3f1ea; padding: 10px 12px; border-radius: 12px;
+    line-height: 1.5; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>WhatsApp Auto-Sender</h2>
+
+  <div class="field">
+    <label>📱 WhatsApp number <i>(country code, no + or spaces)</i></label>
+    <input type="tel" id="numberInput" placeholder="254712345678" inputmode="numeric">
+  </div>
+
+  <div class="field">
+    <label>💬 Message</label>
+    <input type="text" id="messageInput" placeholder="Jude" value="Jude">
+  </div>
+
+  <div class="field">
+    <label>🔁 Repetition count</label>
+    <div class="count-row">
+      <input type="number" id="countInput" min="1" max="500" value="10" inputmode="numeric">
+      <span class="counter-badge" id="countDisplay">10 times</span>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>⏱️ Delay between messages <i>(seconds, safer if ≥ 1.5)</i></label>
+    <input type="number" id="delayInput" min="0.5" max="10" step="0.5" value="1.5" inputmode="decimal">
+  </div>
+
+  <div class="button-group">
+    <button id="startBtn">▶ Start</button>
+    <button id="clearBtn" class="secondary">✕ Reset</button>
+    <button id="closeBtn" class="secondary">⏹ Close Chrome</button>
+  </div>
+
+  <div class="status" id="statusBox">
+    <span class="emoji">🟢</span>
+    <span id="statusText">Ready</span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="logs" id="logsBox"></div>
+
+  <div class="note">
+    🖥️ Runs on your computer via Python + Selenium. Chrome opens once, then sends automatically.<br>
+    First run: scan the QR code in the Chrome window that appears.
+  </div>
+</div>
+
+<script>
+(function(){
+  const numberInput = document.getElementById('numberInput');
+  const messageInput = document.getElementById('messageInput');
+  const countInput = document.getElementById('countInput');
+  const delayInput = document.getElementById('delayInput');
+  const countDisplay = document.getElementById('countDisplay');
+  const startBtn = document.getElementById('startBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const closeBtn = document.getElementById('closeBtn');
+  const statusText = document.getElementById('statusText');
+  const statusEmoji = document.querySelector('.status .emoji');
+  const progressFill = document.getElementById('progressFill');
+  const logsBox = document.getElementById('logsBox');
+
+  let pollTimer = null;
+
+  function updateCount() {
+    let n = parseInt(countInput.value, 10);
+    if (isNaN(n) || n < 1) n = 1;
+    if (n > 500) n = 500;
+    countInput.value = n;
+    countDisplay.textContent = n + (n === 1 ? ' time' : ' times');
+  }
+  countInput.addEventListener('input', updateCount);
+  countInput.addEventListener('blur', updateCount);
+  updateCount();
+
+  function setStatus(msg, emoji = '🟢') {
+    statusText.textContent = msg;
+    statusEmoji.textContent = emoji;
+  }
+
+  function setProgress(sent, total) {
+    const pct = total > 0 ? Math.min(100, Math.round((sent / total) * 100)) : 0;
+    progressFill.style.width = pct + '%';
+  }
+
+  function showLogs(lines) {
+    logsBox.classList.add('visible');
+    logsBox.innerHTML = lines.map(l => escapeHtml(l)).join('<br>');
+    logsBox.scrollTop = logsBox.scrollHeight;
+  }
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function lockUI(disabled) {
+    numberInput.disabled = disabled;
+    messageInput.disabled = disabled;
+    countInput.disabled = disabled;
+    delayInput.disabled = disabled;
+    startBtn.disabled = disabled;
+  }
+
+  async function startJob() {
+    const number = numberInput.value.trim();
+    const message = messageInput.value.trim();
+    const count = parseInt(countInput.value, 10);
+    const delay = parseFloat(delayInput.value) || 1.5;
+
+    if (!number || number.replace(/\D/g, '').length < 7) {
+      alert('❌ Enter a valid phone number with country code.');
+      return;
+    }
+    if (!message) { alert('❌ Enter a message.'); return; }
+
+    lockUI(true);
+    setStatus('Starting job...', '🚀');
+    setProgress(0, count);
+    logsBox.classList.remove('visible');
+    logsBox.innerHTML = '';
+
+    try {
+      const res = await fetch('/api/send', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({number, message, count, delay})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Server error');
+      pollJob(data.job_id);
+    } catch (err) {
+      setStatus('Error: ' + err.message, '❌');
+      lockUI(false);
+    }
+  }
+
+  function pollJob(jobId) {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/status?job_id=' + encodeURIComponent(jobId));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Poll failed');
+
+        setProgress(data.sent, data.total);
+        if (data.logs && data.logs.length) showLogs(data.logs);
+
+        if (data.state === 'running') {
+          setStatus(`📨 Sending ${data.sent}/${data.total}`, '📨');
+        } else if (data.state === 'queued') {
+          setStatus('Queued — waiting for Chrome...', '⏳');
+        } else if (data.state === 'done') {
+          clearInterval(pollTimer);
+          setStatus(`✅ Done — ${data.sent}/${data.total} sent`, '✅');
+          lockUI(false);
+        } else if (data.state === 'error') {
+          clearInterval(pollTimer);
+          setStatus('❌ Job failed — see logs', '❌');
+          lockUI(false);
+        }
+      } catch (err) {
+        clearInterval(pollTimer);
+        setStatus('Poll error: ' + err.message, '❌');
+        lockUI(false);
+      }
+    }, 1000);
+  }
+
+  startBtn.addEventListener('click', startJob);
+
+  clearBtn.addEventListener('click', () => {
+    clearInterval(pollTimer);
+    lockUI(false);
+    setProgress(0, 1);
+    progressFill.style.width = '0%';
+    logsBox.classList.remove('visible');
+    setStatus('Reset. Ready.', '🟢');
+  });
+
+  closeBtn.addEventListener('click', async () => {
+    await fetch('/api/close', {method: 'POST'});
+    setStatus('Chrome closed.', '⏹️');
+  });
+})();
+</script>
+</body>
+</html>
