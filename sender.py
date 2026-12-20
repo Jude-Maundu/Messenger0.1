@@ -6,6 +6,7 @@ Runs in its own thread; reports progress via a callback.
 import time
 import urllib.parse
 import threading
+import os
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
@@ -36,7 +37,15 @@ class WhatsAppSender:
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
         opts.add_experimental_option("useAutomationExtension", False)
 
-        service = Service(ChromeDriverManager().install())
+        # CRITICAL: tell ChromeDriver where Chromium actually is
+        opts.binary_location = "/usr/bin/chromium"
+
+        # Prefer the system driver installed by apt (guaranteed version match)
+        if os.path.exists("/usr/bin/chromedriver"):
+            service = Service("/usr/bin/chromedriver")
+        else:
+            service = Service(ChromeDriverManager().install())
+
         driver = webdriver.Chrome(service=service, options=opts)
         driver.execute_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
