@@ -96,6 +96,21 @@
   }
   .logs.visible { display: block; }
 
+  #qrSection {
+    display: none;
+    text-align: center;
+    margin-top: 16px;
+    padding: 14px;
+    background: #f0f7f3;
+    border-radius: 16px;
+    border: 1px solid #b3cfc0;
+  }
+  #qrSection p { font-size: 0.85rem; color: #1e3a2b; margin: 0 0 10px; }
+  #qrImg {
+    width: 220px; border-radius: 12px;
+    border: 2px solid #25D366; background: #fff;
+  }
+
   .note {
     font-size: 0.76rem; color: #2f5e44; margin-top: 14px;
     background: #e3f1ea; padding: 10px 12px; border-radius: 12px;
@@ -136,6 +151,15 @@
     <button id="closeBtn" class="secondary">⏹ Close Chrome</button>
   </div>
 
+  <!-- QR login section (shown when needed) -->
+  <div id="qrSection">
+    <p>📷 Scan this QR with WhatsApp (Settings → Linked Devices)</p>
+    <img id="qrImg" src="/api/qr" alt="WhatsApp QR code">
+    <div>
+      <button id="refreshQrBtn" class="secondary" style="margin-top:10px;">🔄 Refresh QR</button>
+    </div>
+  </div>
+
   <div class="status" id="statusBox">
     <span class="emoji">🟢</span>
     <span id="statusText">Ready</span>
@@ -145,8 +169,8 @@
   <div class="logs" id="logsBox"></div>
 
   <div class="note">
-    🖥️ Runs on your computer via Python + Selenium. Chrome opens once, then sends automatically.<br>
-    First run: scan the QR code in the Chrome window that appears.
+    🖥️ Runs on Render via Python + Selenium. Headless Chrome opens once.<br>
+    <strong>First use:</strong> tap "Wake" to start Chrome and show the QR code, then scan it.
   </div>
 </div>
 
@@ -164,8 +188,12 @@
   const statusEmoji = document.querySelector('.status .emoji');
   const progressFill = document.getElementById('progressFill');
   const logsBox = document.getElementById('logsBox');
+  const qrSection = document.getElementById('qrSection');
+  const qrImg = document.getElementById('qrImg');
+  const refreshQrBtn = document.getElementById('refreshQrBtn');
 
   let pollTimer = null;
+  let qrPollTimer = null;
 
   function updateCount() {
     let n = parseInt(countInput.value, 10);
@@ -190,7 +218,7 @@
 
   function showLogs(lines) {
     logsBox.classList.add('visible');
-    logsBox.innerHTML = lines.map(l => escapeHtml(l)).join('<br>');
+    logsBox.innerHTML = lines.map(escapeHtml).join('<br>');
     logsBox.scrollTop = logsBox.scrollHeight;
   }
   function escapeHtml(s) {
@@ -205,6 +233,43 @@
     startBtn.disabled = disabled;
   }
 
+  // -------- QR / Wake flow --------
+  async function wakeServer() {
+    setStatus('Waking server (may take ~1 min)...', '⏳');
+    try {
+      await fetch('/api/wake', {method: 'POST'});
+      qrSection.style.display = 'block';
+      qrImg.src = '/api/qr?t=' + Date.now();
+      setStatus('Scan the QR code, then wait for green.', '📷');
+
+      clearInterval(qrPollTimer);
+      qrPollTimer = setInterval(async () => {
+        try {
+          const r = await fetch('/api/logged_in');
+          const j = await r.json();
+          if (j.logged_in) {
+            clearInterval(qrPollTimer);
+            qrSection.style.display = 'none';
+            setStatus('✅ Logged in! Ready to send.', '✅');
+          }
+        } catch (e) { /* ignore */ }
+      }, 3000);
+    } catch (e) {
+      setStatus('Wake failed: ' + e.message, '❌');
+    }
+  }
+
+  refreshQrBtn.addEventListener('click', () => {
+    qrImg.src = '/api/qr?t=' + Date.now();
+  });
+
+  // Auto-wake on first load (after a short delay)
+  setTimeout(() => {
+    // If the server was cold, this warms it up and shows QR if needed
+    wakeServer();
+  }, 1500);
+
+  // -------- Send flow --------
   async function startJob() {
     const number = numberInput.value.trim();
     const message = messageInput.value.trim();
@@ -275,7 +340,6 @@
   clearBtn.addEventListener('click', () => {
     clearInterval(pollTimer);
     lockUI(false);
-    setProgress(0, 1);
     progressFill.style.width = '0%';
     logsBox.classList.remove('visible');
     setStatus('Reset. Ready.', '🟢');

@@ -3,24 +3,25 @@ Flask web UI for the WhatsApp auto-sender.
 
 Routes:
   GET  /            → the UI
+  POST /api/wake    → start Chrome and show QR
+  GET  /api/qr      → screenshot of WhatsApp Web (QR code)
+  GET  /api/logged_in → check if logged in
   POST /api/send    → start a job (returns job_id)
   GET  /api/status  → poll job progress
   POST /api/close   → close Chrome
 """
 import os
+import io
 import uuid
 import threading
-import queue
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_file
 from sender import WhatsAppSender
 
 app = Flask(__name__)
 
-# One shared Chrome session, plus a job registry.
-sender = WhatsAppSender(profile_dir="./wa_profile")
-jobs = {}                 # job_id -> dict(state, logs, sent, total)
-jobs_lock = threading.Lock()
-worker_lock = threading.Lock()   # only one job at a time
+sender = WhatsAppSender()
+jobs = {}
+worker_lock = threading.Lock()
 
 
 def _run_job(job_id, phone, message, count, delay):
@@ -34,7 +35,7 @@ def _run_job(job_id, phone, message, count, delay):
         job["total"] = total
 
     try:
-        with worker_lock:   # serialize jobs — one browser, one job at a time
+        with worker_lock:
             job["state"] = "running"
             log(f"🚀 Job started: {message!r} × {count} → {phone}")
             sender.send_repeated(phone, message, count, delay=delay,
@@ -48,6 +49,25 @@ def _run_job(job_id, phone, message, count, delay):
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/api/wake", methods=["POST"])
+def api_wake():
+    threading.Thread(target=sender.start_browser_only, daemon=True).start()
+    return jsonify(ok=True)
+
+
+@app.route("/api/qr")
+def api_qr():
+    png = sender.get_qr_png()
+    if png is None:
+        return jsonify(error="no browser"), 400
+    return send_file(io.BytesIO(png), mimetype="image/png")
+
+
+@app.route("/api/logged_in")
+def api_logged_in():
+    return jsonify(logged_in=sender.is_logged_in())
 
 
 @app.route("/api/send", methods=["POST"])
@@ -64,7 +84,6 @@ def api_send():
     except ValueError:
         delay = 1.5
 
-    # validate
     digits = "".join(c for c in phone if c.isdigit())
     if len(digits) < 7:
         return jsonify(error="Enter a valid phone number with country code."), 400
@@ -99,7 +118,7 @@ def api_status():
         state=job["state"],
         sent=job["sent"],
         total=job["total"],
-        logs=job["logs"][-15:],     # last 15 lines
+        logs=job["logs"][-15:],
     )
 
 
@@ -107,8 +126,6 @@ def api_status():
 def api_close():
     sender.close()
     return jsonify(ok=True)
-
-
 
 
 if __name__ == "__main__":

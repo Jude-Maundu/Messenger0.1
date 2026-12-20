@@ -13,7 +13,6 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from webdriver_manager.chrome import ChromeDriverManager
 
 
 class WhatsAppSender:
@@ -35,9 +34,7 @@ class WhatsAppSender:
         opts.add_argument("--disable-blink-features=AutomationControlled")
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
         opts.add_experimental_option("useAutomationExtension", False)
-        opts.binary_location = "/usr/bin/chromium"   # Render's Chromium path
-
-        # Chromium on Render is at /usr/bin/chromium; chromedriver at /usr/bin/chromedriver
+        opts.binary_location = "/usr/bin/chromium"
         service = Service("/usr/bin/chromedriver")
         driver = webdriver.Chrome(service=service, options=opts)
         driver.execute_script(
@@ -45,14 +42,33 @@ class WhatsAppSender:
         )
         return driver
 
+    def start_browser_only(self):
+        with self.lock:
+            if self.driver is None:
+                self.driver = self._build_driver()
+                self.driver.get("https://web.whatsapp.com")
+            time.sleep(5)
+
+    def is_logged_in(self):
+        if self.driver is None:
+            return False
+        try:
+            self.driver.find_element(By.CSS_SELECTOR, "div[contenteditable='true']")
+            return True
+        except Exception:
+            return False
+
+    def get_qr_png(self):
+        if self.driver is None:
+            return None
+        return self.driver.get_screenshot_as_png()
+
     def ensure_ready(self, log=print, timeout=180):
-        """Start Chrome if needed, wait for WhatsApp Web to load."""
         if self.driver is None:
             log("🌐 Opening Chrome...")
             self.driver = self._build_driver()
             self.driver.get("https://web.whatsapp.com")
 
-        # If already loaded, skip the wait
         try:
             self.driver.find_element(By.CSS_SELECTOR, "div[contenteditable='true']")
             log("✅ WhatsApp Web already loaded.")
@@ -97,7 +113,6 @@ class WhatsAppSender:
         time.sleep(0.2)
 
     def _press_send(self):
-        # Try button first
         for selector in ("button[aria-label='Send']",
                          "span[data-icon='send']",
                          "div[aria-label='Send']"):
@@ -109,17 +124,11 @@ class WhatsAppSender:
                 return
             except Exception:
                 continue
-        # Fallback: Enter key
         box = self.driver.find_element(By.CSS_SELECTOR, "div[contenteditable='true']")
         box.click()
         box.send_keys(Keys.ENTER)
 
-    # ---------- public job runner ----------
     def send_repeated(self, phone, message, count, delay=1.5, log=print, on_progress=None):
-        """
-        Send `message` to `phone` `count` times.
-        on_progress(sent, total) is called after each send.
-        """
         with self.lock:
             self.ensure_ready(log=log)
             log(f"📞 Opening chat with {phone}...")
