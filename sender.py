@@ -7,11 +7,13 @@ import time
 import urllib.parse
 import threading
 from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from webdriver_manager.chrome import ChromeDriverManager
 
 
 class WhatsAppSender:
@@ -33,11 +35,9 @@ class WhatsAppSender:
         opts.add_argument("--disable-blink-features=AutomationControlled")
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
         opts.add_experimental_option("useAutomationExtension", False)
-        opts.binary_location = "/usr/bin/chromium"
 
-        # Do NOT hardcode Service("/usr/bin/chromedriver").
-        # Let Selenium Manager find/download the matching driver automatically.
-        driver = webdriver.Chrome(options=opts)
+        service = Service(ChromeDriverManager().install())
+        driver = webdriver.Chrome(service=service, options=opts)
         driver.execute_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
         )
@@ -49,7 +49,6 @@ class WhatsAppSender:
                 self.driver = self._build_driver()
                 self.driver.get("https://web.whatsapp.com")
             try:
-                # Wait for the QR canvas to actually render
                 WebDriverWait(self.driver, 30).until(
                     lambda d: d.find_element(By.CSS_SELECTOR, "canvas")
                 )
