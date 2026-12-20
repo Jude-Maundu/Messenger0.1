@@ -3,10 +3,11 @@ Selenium WhatsApp Web automation.
 Runs in its own thread; reports progress via a callback.
 """
 
+import os
+import shutil
 import time
 import urllib.parse
 import threading
-import os
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
@@ -21,28 +22,45 @@ class WhatsAppSender:
     """One instance = one Chrome session. Reusable across jobs."""
 
     def __init__(self, profile_dir="./wa_profile"):
-        self.profile_dir = profile_dir
+        self.profile_dir = os.path.abspath(profile_dir)
         self.driver = None
         self.lock = threading.Lock()
 
     # ---------- browser lifecycle ----------
     def _build_driver(self):
+        chrome_path = (
+            shutil.which("chromium")
+            or shutil.which("chromium-browser")
+            or shutil.which("google-chrome")
+        )
+        driver_path = shutil.which("chromedriver")
+        print(f"DEBUG chrome={chrome_path} driver={driver_path}", flush=True)
+
+        if not chrome_path:
+            raise RuntimeError(
+                "Chromium is not installed in this container. "
+                "Render is not building from the Dockerfile "
+                "(check Settings -> Language is Docker)."
+            )
+
+        os.makedirs(self.profile_dir, exist_ok=True)
+
         opts = Options()
+        opts.binary_location = chrome_path
         opts.add_argument("--headless=new")
         opts.add_argument("--no-sandbox")
         opts.add_argument("--disable-dev-shm-usage")
         opts.add_argument("--disable-gpu")
-        opts.add_argument("--window-size=1920,1080")
+        opts.add_argument("--disable-extensions")
+        opts.add_argument("--window-size=1280,900")
+        opts.add_argument(f"--user-data-dir={self.profile_dir}")
         opts.add_argument("--disable-blink-features=AutomationControlled")
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
         opts.add_experimental_option("useAutomationExtension", False)
 
-        # CRITICAL: tell ChromeDriver where Chromium actually is
-        opts.binary_location = "/usr/bin/chromium"
-
-        # Prefer the system driver installed by apt (guaranteed version match)
-        if os.path.exists("/usr/bin/chromedriver"):
-            service = Service("/usr/bin/chromedriver")
+        # Prefer the apt-installed driver (version matches Chromium)
+        if driver_path:
+            service = Service(driver_path)
         else:
             service = Service(ChromeDriverManager().install())
 
