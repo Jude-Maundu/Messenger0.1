@@ -7,7 +7,6 @@ import time
 import urllib.parse
 import threading
 from selenium import webdriver
-from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -36,7 +35,8 @@ class WhatsAppSender:
         opts.add_experimental_option("useAutomationExtension", False)
         opts.binary_location = "/usr/bin/chromium"
 
-        # Do not hardcode Service path, let Selenium Manager automatically find/download matching driver
+        # Do NOT hardcode Service("/usr/bin/chromedriver").
+        # Let Selenium Manager find/download the matching driver automatically.
         driver = webdriver.Chrome(options=opts)
         driver.execute_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
@@ -48,7 +48,14 @@ class WhatsAppSender:
             if self.driver is None:
                 self.driver = self._build_driver()
                 self.driver.get("https://web.whatsapp.com")
-            time.sleep(5)
+            try:
+                # Wait for the QR canvas to actually render
+                WebDriverWait(self.driver, 30).until(
+                    lambda d: d.find_element(By.CSS_SELECTOR, "canvas")
+                )
+                time.sleep(2)
+            except Exception:
+                time.sleep(6)
 
     def is_logged_in(self):
         if self.driver is None:
@@ -62,7 +69,10 @@ class WhatsAppSender:
     def get_qr_png(self):
         if self.driver is None:
             return None
-        return self.driver.get_screenshot_as_png()
+        try:
+            return self.driver.get_screenshot_as_png()
+        except Exception:
+            return None
 
     def ensure_ready(self, log=print, timeout=180):
         if self.driver is None:
