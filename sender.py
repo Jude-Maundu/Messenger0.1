@@ -35,8 +35,9 @@ class WhatsAppSender:
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
         opts.add_experimental_option("useAutomationExtension", False)
         opts.binary_location = "/usr/bin/chromium"
-        service = Service("/usr/bin/chromedriver")
-        driver = webdriver.Chrome(service=service, options=opts)
+
+        # Do not hardcode Service path, let Selenium Manager automatically find/download matching driver
+        driver = webdriver.Chrome(options=opts)
         driver.execute_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
         )
