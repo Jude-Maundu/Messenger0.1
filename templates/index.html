@@ -107,7 +107,7 @@
   }
   #qrSection p { font-size: 0.85rem; color: #1e3a2b; margin: 0 0 10px; }
   #qrImg {
-    width: 220px; border-radius: 12px;
+    width: 100%; max-width: 280px; min-height: 120px; border-radius: 12px;
     border: 2px solid #25D366; background: #fff;
   }
 
@@ -234,13 +234,18 @@
   }
 
   // -------- QR / Wake flow --------
+  let qrRefreshTimer = null;
+  function loadQr() { qrImg.src = '/api/qr?t=' + Date.now(); }
+
   async function wakeServer() {
-    setStatus('Waking server (may take ~1 min)...', '⏳');
+    setStatus('Starting Chrome (may take ~1 min)...', '⏳');
     try {
       await fetch('/api/wake', {method: 'POST'});
       qrSection.style.display = 'block';
-      qrImg.src = '/api/qr?t=' + Date.now();
-      setStatus('Scan the QR code, then wait for green.', '📷');
+      loadQr();
+      clearInterval(qrRefreshTimer);
+      qrRefreshTimer = setInterval(loadQr, 4000);
+      setStatus('Scan the QR code when it appears.', '📷');
 
       clearInterval(qrPollTimer);
       qrPollTimer = setInterval(async () => {
@@ -249,6 +254,7 @@
           const j = await r.json();
           if (j.logged_in) {
             clearInterval(qrPollTimer);
+            clearInterval(qrRefreshTimer);
             qrSection.style.display = 'none';
             setStatus('✅ Logged in! Ready to send.', '✅');
           }
@@ -259,9 +265,7 @@
     }
   }
 
-  refreshQrBtn.addEventListener('click', () => {
-    qrImg.src = '/api/qr?t=' + Date.now();
-  });
+  refreshQrBtn.addEventListener('click', loadQr);
 
   // Auto-wake on first load (after a short delay)
   setTimeout(() => {

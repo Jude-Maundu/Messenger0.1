@@ -53,6 +53,12 @@ class WhatsAppSender:
         opts.add_argument("--disable-gpu")
         opts.add_argument("--disable-extensions")
         opts.add_argument("--window-size=1280,900")
+        # Headless Chrome announces itself as "HeadlessChrome", which makes
+        # WhatsApp Web show an "unsupported browser" page instead of the QR.
+        opts.add_argument(
+            "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        )
         opts.add_argument(f"--user-data-dir={self.profile_dir}")
         opts.add_argument("--disable-blink-features=AutomationControlled")
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
@@ -96,6 +102,13 @@ class WhatsAppSender:
         if self.driver is None:
             return None
         try:
+            # Crop to just the QR canvas so it is large and scannable
+            canvas = self.driver.find_element(By.CSS_SELECTOR, "canvas")
+            return canvas.screenshot_as_png
+        except Exception:
+            pass
+        try:
+            # Fallback: full page (shows what WhatsApp is currently displaying)
             return self.driver.get_screenshot_as_png()
         except Exception:
             return None
