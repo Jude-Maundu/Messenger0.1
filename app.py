@@ -65,6 +65,11 @@ def api_qr():
     return send_file(io.BytesIO(png), mimetype="image/png")
 
 
+@app.route("/api/debug")
+def api_debug():
+    return jsonify(sender.debug_info())
+
+
 @app.route("/api/logged_in")
 def api_logged_in():
     return jsonify(logged_in=sender.is_logged_in())

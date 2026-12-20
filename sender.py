@@ -24,6 +24,7 @@ class WhatsAppSender:
     def __init__(self, profile_dir="./wa_profile"):
         self.profile_dir = os.path.abspath(profile_dir)
         self.driver = None
+        self.last_error = None
         self.lock = threading.Lock()
 
     # ---------- browser lifecycle ----------
@@ -78,16 +79,42 @@ class WhatsAppSender:
 
     def start_browser_only(self):
         with self.lock:
-            if self.driver is None:
-                self.driver = self._build_driver()
-                self.driver.get("https://web.whatsapp.com")
             try:
-                WebDriverWait(self.driver, 30).until(
-                    lambda d: d.find_element(By.CSS_SELECTOR, "canvas")
-                )
-                time.sleep(2)
-            except Exception:
-                time.sleep(6)
+                self.last_error = None
+                if self.driver is None:
+                    self.driver = self._build_driver()
+                    self.driver.get("https://web.whatsapp.com")
+                try:
+                    WebDriverWait(self.driver, 30).until(
+                        lambda d: d.find_element(By.CSS_SELECTOR, "canvas")
+                    )
+                    time.sleep(2)
+                except Exception:
+                    time.sleep(6)
+            except Exception as e:
+                self.last_error = f"{type(e).__name__}: {e}"[:600]
+                print("START ERROR:", self.last_error, flush=True)
+                try:
+                    if self.driver:
+                        self.driver.quit()
+                except Exception:
+                    pass
+                self.driver = None
+
+    def debug_info(self):
+        info = {"driver_running": self.driver is not None,
+                "last_error": self.last_error}
+        if self.driver:
+            try:
+                info["url"] = self.driver.current_url
+                info["title"] = self.driver.title
+                info["has_canvas"] = len(
+                    self.driver.find_elements(By.CSS_SELECTOR, "canvas")) > 0
+                info["page_text"] = self.driver.find_element(
+                    By.TAG_NAME, "body").text[:300]
+            except Exception as e:
+                info["driver_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+        return info
 
     def is_logged_in(self):
         if self.driver is None:

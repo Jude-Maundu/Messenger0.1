@@ -267,6 +267,15 @@
 
   refreshQrBtn.addEventListener('click', loadQr);
 
+  // If the QR image fails to load, show why in the log box
+  qrImg.addEventListener('error', async () => {
+    try {
+      const r = await fetch('/api/debug');
+      const j = await r.json();
+      showLogs(['QR not ready yet. Server says:', JSON.stringify(j, null, 1)]);
+    } catch (e) { /* ignore */ }
+  });
+
   // Auto-wake on first load (after a short delay)
   setTimeout(() => {
     // If the server was cold, this warms it up and shows QR if needed
